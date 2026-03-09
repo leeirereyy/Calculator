@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora 3D Pastel</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #fff5f8 0%, #ffe8f0 40%, #ffd6e8 70%, #fff0f5 100%);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Quicksand', sans-serif;
+}
+
+.calc-scene { perspective: 1100px; perspective-origin: 50% 38%; }
+
+.calc-body {
+  width: 420px;
+  background: linear-gradient(155deg, #fff0f5 0%, #ffe4ef 35%, #ffd1e6 70%, #ffbcd8 100%);
+  border-radius: 30px;
+  padding: 16px 16px 20px;
+  box-shadow:
+    0 28px 70px rgba(220,120,160,0.35),
+    0 6px 0 #f4aecb,
+    0 11px 0 #eea0c0,
+    0 16px 0 rgba(220,130,165,0.45),
+    inset 0 1px 0 rgba(255,255,255,0.8);
+  transform: rotateX(7deg) rotateY(-2deg);
+  transition: transform 0.5s ease, filter 0.5s;
+  position: relative;
+}
+.calc-body.off {
+  filter: brightness(0.5) saturate(0.2);
+  transform: rotateX(14deg) rotateY(-2deg) scale(0.97);
+}
+.calc-body:not(.off):hover { transform: rotateX(4deg) rotateY(-1deg); }
+
+/* LED */
+.power-led {
+  position: absolute; top: 11px; right: 13px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #ff9ec8;
+  box-shadow: 0 0 6px #ff9ec8, 0 0 14px rgba(255,158,200,0.6);
+  animation: ledBlink 2.5s ease-in-out infinite;
+}
+.calc-body.off .power-led { background: #ccc; box-shadow: none; animation: none; }
+@keyframes ledBlink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* TOP CONTROLS */
+.top-controls { display: flex; gap: 7px; margin-bottom: 12px; }
+
+.ctrl-btn {
+  flex: 1; border: none; border-radius: 12px;
+  font-family: 'Quicksand', sans-serif; font-weight: 700;
+  cursor: pointer; outline: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; padding: 8px 4px;
+  transition: transform 0.1s, box-shadow 0.1s;
+  background-clip: padding-box;
+}
+.ctrl-btn:active { transform: translateY(3px); }
+.ctrl-btn .icon { font-size: 16px; }
+.ctrl-btn .lbl { font-size: 8px; letter-spacing: 0.8px; text-transform: uppercase; }
+
+.btn-power {
+  flex: 0.7;
+  background: linear-gradient(150deg, #ffc5dc, #f898c0);
+  color: #7a0040;
+  box-shadow: 0 4px 0 #e07aaa;
+}
+.btn-power.off-state { background: linear-gradient(150deg, #ddd, #bbb); color: #666; box-shadow: 0 4px 0 #999; }
+.btn-mode {
+  flex: 1.2;
+  background: linear-gradient(150deg, #ffe0ee, #ffc4dd);
+  color: #8a1050;
+  box-shadow: 0 4px 0 #eeaace;
+}
+.btn-history {
+  flex: 0.9;
+  background: linear-gradient(150deg, #fff0f7, #ffe4f1);
+  color: #9a2060;
+  box-shadow: 0 4px 0 #f8c0da;
+}
+
+/* MODE INDICATOR */
+.mode-indicator {
+  text-align: center; margin-bottom: 10px;
+  font-family: 'Orbitron', monospace; font-size: 8.5px;
+  color: rgba(200,100,150,0.75); letter-spacing: 2.5px; text-transform: uppercase;
+}
+
+/* SCREEN */
+.screen-wrap {
+  background: #1a0010;
+  border-radius: 14px; padding: 13px 15px 11px;
+  margin-bottom: 12px; min-height: 88px;
+  box-shadow: inset 0 4px 18px rgba(0,0,0,0.7), 0 2px 0 rgba(255,255,255,0.4);
+  position: relative; overflow: hidden;
+}
+.screen-scanlines {
+  position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px);
+}
+.expr-line {
+  font-family: 'Orbitron', monospace; font-size: 10.5px;
+  color: rgba(255,160,200,0.5);
+  text-align: right; min-height: 16px; margin-bottom: 5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  position: relative; z-index: 1;
+}
+.display {
+  font-family: 'Orbitron', monospace; font-size: 32px; font-weight: 700;
+  color: #ffc8e0;
+  text-align: right;
+  text-shadow: 0 0 18px rgba(255,180,215,0.7);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  letter-spacing: 1px; transition: font-size 0.15s;
+  position: relative; z-index: 1;
+}
+.rate-line {
+  font-size: 8px; color: rgba(255,160,200,0.38);
+  text-align: right; margin-top: 3px; font-style: italic; min-height: 12px;
+  position: relative; z-index: 1;
+}
+
+/* BUTTON ROWS */
+.buttons-area { display: flex; flex-direction: column; gap: 7px; }
+.btn-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+.btn-row-4op { display: grid; grid-template-columns: repeat(4, 1fr) 1fr; gap: 7px; }
+.btn-row-last { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 7px; }
+.sci-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+
+/* BASE BUTTON — glass effect via inner structure, NO pseudo-element blocking */
+.btn {
+  border: none; border-radius: 13px;
+  font-family: 'Orbitron', monospace; font-size: 14px; font-weight: 700;
+  cursor: pointer; height: 52px;
+  outline: none; user-select: none;
+  transition: transform 0.08s, box-shadow 0.08s;
+  position: relative;
+  overflow: hidden;
+  /* glass shimmer via background layers only */
+  background-position: center;
+}
+.btn:active { transform: translateY(4px) scale(0.97); }
+
+/* Glass highlight built into background-image so it never blocks clicks */
+.btn-num {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 45%),
+    linear-gradient(145deg, #fff5f9, #ffe4f0);
+  color: #8a2060;
+  border: 1px solid rgba(255,210,230,0.8);
+  box-shadow: 0 5px 0 #f5c0d8, 0 7px 14px rgba(240,160,200,0.2), inset 0 1px 0 rgba(255,255,255,0.9);
+}
+.btn-num:active { box-shadow: 0 1px 0 #f5c0d8; }
+
+.btn-op {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 45%),
+    linear-gradient(145deg, #ffdcee, #ffbedd);
+  color: #6a0038;
+  border: 1px solid rgba(255,190,220,0.6);
+  box-shadow: 0 5px 0 #f0a0c8, 0 7px 14px rgba(240,140,190,0.25), inset 0 1px 0 rgba(255,255,255,0.7);
+  font-size: 18px;
+}
+.btn-op:active { box-shadow: 0 1px 0 #f0a0c8; }
+
+.btn-del {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 45%),
+    linear-gradient(145deg, #ffeaf3, #ffd4e8);
+  color: #7a1048;
+  border: 1px solid rgba(255,185,218,0.6);
+  box-shadow: 0 5px 0 #f8b8d4, 0 7px 14px rgba(240,155,200,0.22), inset 0 1px 0 rgba(255,255,255,0.75);
+  font-size: 12px;
+}
+.btn-del:active { box-shadow: 0 1px 0 #f8b8d4; }
+
+.btn-eq {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 45%),
+    linear-gradient(145deg, #ffc8e0, #ffa0cc);
+  color: #5a0030;
+  border: 1px solid rgba(255,175,215,0.5);
+  box-shadow: 0 5px 0 #ee80b5, 0 8px 20px rgba(255,140,185,0.35), inset 0 1px 0 rgba(255,230,242,0.6);
+  font-size: 20px;
+}
+.btn-eq:active { box-shadow: 0 1px 0 #ee80b5; }
+
+.btn-sci {
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 45%),
+    linear-gradient(145deg, #fff0f7, #ffe0f0);
+  color: #7a2055;
+  border: 1px solid rgba(255,210,235,0.7);
+  box-shadow: 0 5px 0 #f8c0d8, 0 6px 12px rgba(240,175,215,0.18), inset 0 1px 0 rgba(255,255,255,0.8);
+  font-size: 10.5px;
+}
+.btn-sci:active { box-shadow: 0 1px 0 #f8c0d8; }
+
+.btn-placeholder { visibility: hidden; }
+
+/* CONVERTER */
+.converter-panel { display: none; padding: 2px 0 4px; }
+.converter-panel.active { display: block; }
+.conv-row { display: flex; gap: 8px; align-items: center; margin-bottom: 7px; }
+.conv-label { font-size: 9px; font-weight: 700; color: #9a3060; letter-spacing: 1px; text-transform: uppercase; min-width: 26px; }
+.conv-select {
+  flex: 1; background: rgba(255,245,250,0.9); border: 1px solid rgba(255,190,220,0.6);
+  border-radius: 10px; padding: 6px 8px;
+  font-family: 'Quicksand', sans-serif; font-size: 10px; font-weight: 600;
+  color: #6a1045; outline: none; cursor: pointer;
+}
+.conv-result {
+  text-align: center; font-family: 'Orbitron', monospace;
+  font-size: 14px; color: #e070b0; font-weight: 700;
+  padding: 4px 0; min-height: 22px;
+}
+
+/* HISTORY */
+.overlay { display: none; position: fixed; inset: 0; background: rgba(100,0,50,0.18); backdrop-filter: blur(4px); z-index: 999; }
+.overlay.active { display: block; }
+.history-panel {
+  display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 340px; max-height: 480px;
+  background: linear-gradient(155deg, rgba(255,248,252,0.98), rgba(255,230,244,0.98));
+  border-radius: 22px; padding: 20px;
+  box-shadow: 0 18px 55px rgba(220,110,160,0.38), 0 0 0 1px rgba(255,255,255,0.7);
+  z-index: 1000; overflow-y: auto;
+}
+.history-panel.active { display: block; }
+.history-panel h3 { font-family: 'Orbitron', monospace; font-size: 12px; color: #d050a0; text-align: center; margin-bottom: 14px; letter-spacing: 2px; }
+.history-item { background: rgba(255,255,255,0.65); border-radius: 11px; padding: 8px 12px; margin-bottom: 7px; border: 1px solid rgba(255,180,218,0.35); }
+.hist-expr { font-size: 10px; color: rgba(150,45,105,0.55); margin-bottom: 2px; }
+.hist-result { font-family: 'Orbitron', monospace; font-size: 15px; color: #d050a0; font-weight: 700; }
+.history-empty { text-align: center; color: rgba(180,90,140,0.4); font-size: 12px; padding: 20px; font-style: italic; }
+.h-btn { display: block; width: 100%; margin-top: 10px; padding: 10px; border: none; border-radius: 12px; cursor: pointer; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 12px; }
+.h-btn-close { background: linear-gradient(145deg, #ffc0d8, #f888c0); color: #fff; box-shadow: 0 3px 0 #d860a5; }
+.h-btn-clear { background: rgba(255,210,232,0.4); color: #9a3060; border: 1px solid rgba(255,190,220,0.4); margin-top: 6px; }
+
+/* conv num panel */
+.conv-panel { display: none; flex-direction: column; gap: 7px; }
+.conv-panel.active { display: flex; }
+
+/* sci/basic toggle */
+.sci-panel { display: none; flex-direction: column; gap: 7px; }
+.sci-panel.active { display: flex; }
+.basic-panel { display: flex; flex-direction: column; gap: 7px; }
+.basic-panel.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div class="overlay" id="overlay" onclick="closeHistory()"></div>
+<div class="history-panel" id="historyPanel">
+  <h3>🌸 Historial</h3>
+  <div id="historyList"><div class="history-empty">Sin operaciones aún ✨</div></div>
+  <button class="h-btn h-btn-close" onclick="closeHistory()">Cerrar</button>
+  <button class="h-btn h-btn-clear" onclick="clearHistory()">Borrar historial</button>
+</div>
+
+<div class="calc-scene">
+<div class="calc-body" id="calcBody">
+  <div class="power-led"></div>
+
+  <div class="top-controls">
+    <button class="ctrl-btn btn-power" id="btnPower" onclick="togglePower()">
+      <span class="icon">⏻</span><span class="lbl" id="pwrLbl">ON</span>
+    </button>
+    <button class="ctrl-btn btn-mode" id="btnMode" onclick="cycleMode()">
+      <span class="icon" id="modeIcon">🔢</span><span class="lbl" id="modeLbl">Básico</span>
+    </button>
+    <button class="ctrl-btn btn-history" id="btnHist" onclick="openHistory()">
+      <span class="icon">📋</span><span class="lbl">Historial</span>
+    </button>
+  </div>
+
+  <div class="mode-indicator" id="modeInd">✨ MODO: BÁSICO ✨</div>
+
+  <div class="screen-wrap">
+    <div class="screen-scanlines"></div>
+    <div class="expr-line" id="exprLine"></div>
+    <div class="display" id="display">0</div>
+    <div class="rate-line" id="rateLine"></div>
+  </div>
+
+  <div class="converter-panel" id="convPanel">
+    <div class="conv-row">
+      <span class="conv-label">DE</span>
+      <select class="conv-select" id="fromCur" onchange="convertCurrency()"></select>
+    </div>
+    <div class="conv-row">
+      <span class="conv-label">A</span>
+      <select class="conv-select" id="toCur" onchange="convertCurrency()"></select>
+    </div>
+    <div class="conv-result" id="convResult">Ingresa un valor</div>
+  </div>
+
+  <div class="buttons-area">
+
+    <!-- SCIENTIFIC PANEL -->
+    <div class="sci-panel" id="sciPanel">
+      <div class="sci-row">
+        <button class="btn btn-sci" onclick="sci('sin')">sin</button>
+        <button class="btn btn-sci" onclick="sci('cos')">cos</button>
+        <button class="btn btn-sci" onclick="sci('tan')">tan</button>
+        <button class="btn btn-sci" onclick="sci('log')">log</button>
+        <button class="btn btn-sci" onclick="sci('ln')">ln</button>
+      </div>
+      <div class="sci-row">
+        <button class="btn btn-sci" onclick="sci('sqrt')">√x</button>
+        <button class="btn btn-sci" onclick="sci('sq')">x²</button>
+        <button class="btn btn-sci" onclick="sci('cb')">x³</button>
+        <button class="btn btn-sci" onclick="sci('pi')">π</button>
+        <button class="btn btn-sci" onclick="sci('e')">e</button>
+      </div>
+      <div class="sci-row">
+        <button class="btn btn-sci" onclick="sci('abs')">|x|</button>
+        <button class="btn btn-sci" onclick="sci('inv')">1/x</button>
+        <button class="btn btn-sci" onclick="sci('fact')">n!</button>
+        <button class="btn btn-sci" onclick="sci('pow')">xʸ</button>
+        <button class="btn btn-sci" onclick="sci('par')">( )</button>
+      </div>
+    </div>
+
+    <!-- BASIC PANEL -->
+    <div class="basic-panel" id="basicPanel">
+      <!-- Row 1: AC  +/-  %  ⌫  ÷ -->
+      <div class="btn-row">
+        <button class="btn btn-del" onclick="clearAll()">AC</button>
+        <button class="btn btn-del" onclick="toggleSign()">+/-</button>
+        <button class="btn btn-del" onclick="doPercent()">%</button>
+        <button class="btn btn-del" onclick="backspace()">⌫</button>
+        <button class="btn btn-op"  onclick="pressOp('/')">÷</button>
+      </div>
+      <!-- Row 2: 7 8 9  [blank]  × -->
+      <div class="btn-row">
+        <button class="btn btn-num" onclick="pressDigit('7')">7</button>
+        <button class="btn btn-num" onclick="pressDigit('8')">8</button>
+        <button class="btn btn-num" onclick="pressDigit('9')">9</button>
+        <button class="btn btn-placeholder"></button>
+        <button class="btn btn-op"  onclick="pressOp('*')">×</button>
+      </div>
+      <!-- Row 3: 4 5 6  [blank]  − -->
+      <div class="btn-row">
+        <button class="btn btn-num" onclick="pressDigit('4')">4</button>
+        <button class="btn btn-num" onclick="pressDigit('5')">5</button>
+        <button class="btn btn-num" onclick="pressDigit('6')">6</button>
+        <button class="btn btn-placeholder"></button>
+        <button class="btn btn-op"  onclick="pressOp('-')">−</button>
+      </div>
+      <!-- Row 4: 1 2 3  [blank]  + -->
+      <div class="btn-row">
+        <button class="btn btn-num" onclick="pressDigit('1')">1</button>
+        <button class="btn btn-num" onclick="pressDigit('2')">2</button>
+        <button class="btn btn-num" onclick="pressDigit('3')">3</button>
+        <button class="btn btn-placeholder"></button>
+        <button class="btn btn-op"  onclick="pressOp('+')">+</button>
+      </div>
+      <!-- Row 5: 0(wide)  .  = -->
+      <div class="btn-row-last">
+        <button class="btn btn-num" onclick="pressDigit('0')">0</button>
+        <button class="btn btn-num" onclick="pressDot()">.</button>
+        <button class="btn btn-eq"  onclick="doEquals()">=</button>
+      </div>
+    </div>
+
+    <!-- CONVERSION NUM PANEL -->
+    <div class="conv-panel" id="convNumPanel">
+      <div class="btn-row">
+        <button class="btn btn-del" onclick="convClear()">AC</button>
+        <button class="btn btn-placeholder"></button>
+        <button class="btn btn-placeholder"></button>
+        <button class="btn btn-del" onclick="convBack()">⌫</button>
+        <button class="btn btn-placeholder"></button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-num" onclick="convDigit('7')">7</button>
+        <button class="btn btn-num" onclick="convDigit('8')">8</button>
+        <button class="btn btn-num" onclick="convDigit('9')">9</button>
+        <button class="btn btn-placeholder"></button>
+        <button class="btn btn-placeholder"></button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-num" onclick="convDigit('4')">4</button>
+        <button class="btn btn-num" onclick="convDigit('5')">5</button>
+        <button class="btn btn-num" onclick="convDigit('6')">6</button>
+        <button class="btn btn-placeholder"></button>
+        <button class="btn btn-placeholder"></button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-num" onclick="convDigit('1')">1</button>
+        <button class="btn btn-num" onclick="convDigit('2')">2</button>
+        <button class="btn btn-num" onclick="convDigit('3')">3</button>
+        <button class="btn btn-placeholder"></button>
+        <button class="btn btn-placeholder"></button>
+      </div>
+      <div class="btn-row-last">
+        <button class="btn btn-num" onclick="convDigit('0')">0</button>
+        <button class="btn btn-num" onclick="convDot()">.</button>
+        <button class="btn btn-placeholder"></button>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<script>
+// ── STATE ──
+let isOn = true, mode = 0;
+let display = '0', firstNum = null, operator = null, waitNext = false, parenOpen = 0;
+let history = [], convDisplay = '1';
+
+const dispEl = document.getElementById('display');
+const exprEl = document.getElementById('exprLine');
+const rateEl = document.getElementById('rateLine');
+
+function showDisplay(v) {
+  display = String(v);
+  dispEl.textContent = display;
+  const l = display.replace('-','').length;
+  dispEl.style.fontSize = l > 14 ? '13px' : l > 11 ? '18px' : l > 8 ? '24px' : '32px';
+}
+function showExpr(s) { exprEl.textContent = s; }
+
+// ── AUDIO ──
+let actx = null;
+function ensureAudio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); }
+function beep(f, f2, dur, vol, type='sine') {
+  ensureAudio();
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.connect(g); g.connect(actx.destination);
+  const t = actx.currentTime;
+  o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.02);
+  o.start(t); o.stop(t + dur + 0.08);
+}
+const sndNum = () => beep(700, 500, 0.06, 0.09);
+const sndOp  = () => beep(900, 640, 0.08, 0.11);
+const sndEq  = () => beep(440, 880, 0.18, 0.14);
+const sndDel = () => beep(280, 180, 0.06, 0.07, 'sawtooth');
+const sndPwr = () => beep(180, 740, 0.32, 0.17);
+const sndSci = () => beep(1050, 700, 0.07, 0.10);
+
+// ── POWER ──
+function togglePower() {
+  sndPwr(); isOn = !isOn;
+  const body = document.getElementById('calcBody');
+  const pw   = document.getElementById('btnPower');
+  const bm   = document.getElementById('btnMode');
+  const bh   = document.getElementById('btnHist');
+  if (isOn) {
+    body.classList.remove('off'); pw.classList.remove('off-state');
+    pw.querySelector('.lbl').textContent = 'ON';
+    bm.disabled = false; bh.disabled = false;
+    resetCalc(); applyMode();
+  } else {
+    body.classList.add('off'); pw.classList.add('off-state');
+    pw.querySelector('.lbl').textContent = 'OFF';
+    bm.disabled = true; bh.disabled = true;
+    document.getElementById('modeInd').textContent = '⬛ APAGADA ⬛';
+    showDisplay('0'); showExpr(''); rateEl.textContent = '';
+  }
+}
+
+// ── MODE ──
+const MODES = [
+  { icon:'🔢', lbl:'Básico',    ind:'✨ MODO: BÁSICO ✨' },
+  { icon:'🔬', lbl:'Científico',ind:'✨ MODO: CIENTÍFICO ✨' },
+  { icon:'💱', lbl:'Monedas',   ind:'✨ MODO: CONVERSIÓN ✨' },
+];
+function cycleMode() {
+  if (!isOn) return; sndOp();
+  mode = (mode + 1) % 3; resetCalc(); applyMode();
+}
+function applyMode() {
+  const m = MODES[mode];
+  document.getElementById('modeIcon').textContent = m.icon;
+  document.getElementById('modeLbl').textContent  = m.lbl;
+  document.getElementById('modeInd').textContent  = m.ind;
+  document.getElementById('sciPanel').classList.toggle('active', mode === 1);
+  document.getElementById('basicPanel').classList.toggle('hidden', mode === 2);
+  document.getElementById('convNumPanel').classList.toggle('active', mode === 2);
+  const cp = document.getElementById('convPanel');
+  if (mode === 2) { cp.classList.add('active'); initConverter(); }
+  else cp.classList.remove('active');
+  rateEl.textContent = '';
+}
+
+// ── RESET ──
+function resetCalc() {
+  firstNum = null; operator = null; waitNext = false; parenOpen = 0;
+  showDisplay('0'); showExpr(''); rateEl.textContent = '';
+  if (mode === 2) document.getElementById('convResult').textContent = 'Ingresa un valor';
+}
+
+// ── BASIC CALC ──
+function pressDigit(d) {
+  if (!isOn) return;
+  if (mode === 2) { convDigit(d); return; }
+  sndNum();
+  if (waitNext || display === '0') { showDisplay(d); waitNext = false; }
+  else { if (display.replace('-','').length >= 15) return; showDisplay(display + d); }
+}
+function pressDot() {
+  if (!isOn) return;
+  if (mode === 2) { convDot(); return; }
+  sndNum();
+  if (waitNext) { showDisplay('0.'); waitNext = false; return; }
+  if (!display.includes('.')) showDisplay(display + '.');
+}
+function pressOp(op) {
+  if (!isOn || mode === 2) return; sndOp();
+  if (operator !== null && !waitNext) {
+    const r = compute(firstNum, parseFloat(display), operator);
+    if (r === null) { showDisplay('Error'); operator = null; firstNum = null; waitNext = true; return; }
+    const rs = fmt(r);
+    showExpr(rs + ' ' + sym(op)); showDisplay(rs); firstNum = r;
+  } else {
+    firstNum = parseFloat(display);
+    showExpr(fmt(firstNum) + ' ' + sym(op));
+  }
+  operator = op; waitNext = true;
+}
+function doEquals() {
+  if (!isOn || mode === 2) return; sndEq();
+  if (operator === null) return;
+  const r = compute(firstNum, parseFloat(display), operator);
+  if (r === null) { showDisplay('Error'); resetCalc(); return; }
+  const rs = fmt(r);
+  const expr = fmt(firstNum) + ' ' + sym(operator) + ' ' + fmt(parseFloat(display)) + ' =';
+  showExpr(expr); addHistory(expr, rs); showDisplay(rs);
+  firstNum = r; operator = null; waitNext = true;
+}
+function compute(a, b, op) {
+  if (isNaN(a) || isNaN(b)) return null;
+  const r = op==='+' ? a+b : op==='-' ? a-b : op==='*' ? a*b : op==='/' ? (b===0?null:a/b) : op==='pow' ? Math.pow(a,b) : null;
+  return r === null || !isFinite(r) ? null : r;
+}
+function sym(op) { return {'+':'+','-':'−','*':'×','/':'÷','pow':'^'}[op] || op; }
+function fmt(n) {
+  if (typeof n !== 'number') return String(n);
+  if (!isFinite(n)) return 'Error';
+  return String(parseFloat(n.toPrecision(12)));
+}
+function clearAll()   { if (!isOn) return; sndDel(); resetCalc(); }
+function backspace()  {
+  if (!isOn) return;
+  if (mode === 2) { convBack(); return; }
+  sndDel();
+  if (waitNext || display === '0' || display === 'Error') { showDisplay('0'); waitNext = false; return; }
+  const nd = display.slice(0, -1);
+  showDisplay(nd === '' || nd === '-' ? '0' : nd);
+}
+function toggleSign() {
+  if (!isOn || mode === 2) return; sndOp();
+  if (display === '0' || display === 'Error') return;
+  showDisplay(display.startsWith('-') ? display.slice(1) : '-' + display);
+}
+function doPercent() {
+  if (!isOn || mode === 2) return; sndOp();
+  const v = parseFloat(display); if (isNaN(v)) return;
+  showDisplay(fmt(v / 100));
+}
+
+// ── SCIENTIFIC ──
+function factorial(n) { let r=1; for(let i=2;i<=n;i++) r*=i; return r; }
+function sci(fn) {
+  if (!isOn) return; sndSci();
+  const v = parseFloat(display);
+  let result, label;
+  switch(fn) {
+    case 'sin':  result = Math.sin(v * Math.PI/180); label = `sin(${v}°)`; break;
+    case 'cos':  result = Math.cos(v * Math.PI/180); label = `cos(${v}°)`; break;
+    case 'tan':  result = Math.tan(v * Math.PI/180); label = `tan(${v}°)`; break;
+    case 'log':  if(v<=0){showDisplay('Error');return;} result = Math.log10(v); label=`log(${v})`; break;
+    case 'ln':   if(v<=0){showDisplay('Error');return;} result = Math.log(v);   label=`ln(${v})`;  break;
+    case 'sqrt': if(v<0) {showDisplay('Error');return;} result = Math.sqrt(v);  label=`√${v}`;     break;
+    case 'sq':   result = v*v;   label=`${v}²`; break;
+    case 'cb':   result = v*v*v; label=`${v}³`; break;
+    case 'pi':   showDisplay(fmt(Math.PI)); showExpr('π'); waitNext=true; return;
+    case 'e':    showDisplay(fmt(Math.E));  showExpr('e'); waitNext=true; return;
+    case 'abs':  result = Math.abs(v); label=`|${v}|`; break;
+    case 'inv':  if(v===0){showDisplay('Error');return;} result=1/v; label=`1/${v}`; break;
+    case 'fact': { const n=Math.round(v); if(n<0||n>170){showDisplay('Error');return;} result=factorial(n); label=`${n}!`; break; }
+    case 'pow':  firstNum=v; operator='pow'; waitNext=true; showExpr(`${fmt(v)} ^`); return;
+    case 'par':
+      if (parenOpen===0) { showExpr('('); parenOpen++; }
+      else { showExpr(display+')'); parenOpen--; }
+      waitNext=true; return;
+  }
+  if (result === undefined || !isFinite(result)) { showDisplay('Error'); return; }
+  const rs = fmt(result);
+  showExpr(`${label} =`); addHistory(`${label} = ${rs}`, rs);
+  showDisplay(rs); firstNum=result; operator=null; waitNext=true;
+}
+
+// ── CURRENCIES ──
+const CURRENCIES = [
+  {code:'USD',name:'Dólar Estadounidense',country:'🇺🇸 Estados Unidos',rate:1},
+  {code:'EUR',name:'Euro',country:'🇪🇺 Zona Euro',rate:0.918},
+  {code:'GBP',name:'Libra Esterlina',country:'🇬🇧 Reino Unido',rate:0.787},
+  {code:'JPY',name:'Yen Japonés',country:'🇯🇵 Japón',rate:149.6},
+  {code:'CNY',name:'Yuan Renminbi',country:'🇨🇳 China',rate:7.24},
+  {code:'INR',name:'Rupia India',country:'🇮🇳 India',rate:83.1},
+  {code:'CAD',name:'Dólar Canadiense',country:'🇨🇦 Canadá',rate:1.357},
+  {code:'AUD',name:'Dólar Australiano',country:'🇦🇺 Australia',rate:1.531},
+  {code:'CHF',name:'Franco Suizo',country:'🇨🇭 Suiza',rate:0.882},
+  {code:'MXN',name:'Peso Mexicano',country:'🇲🇽 México',rate:17.15},
+  {code:'BRL',name:'Real Brasileño',country:'🇧🇷 Brasil',rate:4.97},
+  {code:'ARS',name:'Peso Argentino',country:'🇦🇷 Argentina',rate:810},
+  {code:'CLP',name:'Peso Chileno',country:'🇨🇱 Chile',rate:920},
+  {code:'COP',name:'Peso Colombiano',country:'🇨🇴 Colombia',rate:3920},
+  {code:'PEN',name:'Sol Peruano',country:'🇵🇪 Perú',rate:3.73},
+  {code:'VES',name:'Bolívar Venezolano',country:'🇻🇪 Venezuela',rate:36.5},
+  {code:'BOB',name:'Boliviano',country:'🇧🇴 Bolivia',rate:6.91},
+  {code:'PYG',name:'Guaraní',country:'🇵🇾 Paraguay',rate:7320},
+  {code:'UYU',name:'Peso Uruguayo',country:'🇺🇾 Uruguay',rate:38.6},
+  {code:'GTQ',name:'Quetzal',country:'🇬🇹 Guatemala',rate:7.83},
+  {code:'HNL',name:'Lempira',country:'🇭🇳 Honduras',rate:24.7},
+  {code:'CRC',name:'Colón Costarricense',country:'🇨🇷 Costa Rica',rate:518},
+  {code:'NIO',name:'Córdoba',country:'🇳🇮 Nicaragua',rate:36.6},
+  {code:'PAB',name:'Balboa',country:'🇵🇦 Panamá',rate:1},
+  {code:'DOP',name:'Peso Dominicano',country:'🇩🇴 Rep. Dominicana',rate:58.2},
+  {code:'CUP',name:'Peso Cubano',country:'🇨🇺 Cuba',rate:24},
+  {code:'HTG',name:'Gourde',country:'🇭🇹 Haití',rate:132},
+  {code:'JMD',name:'Dólar Jamaicano',country:'🇯🇲 Jamaica',rate:155},
+  {code:'TTD',name:'Dólar Trinitense',country:'🇹🇹 Trinidad y Tobago',rate:6.78},
+  {code:'BBD',name:'Dólar de Barbados',country:'🇧🇧 Barbados',rate:2},
+  {code:'XCD',name:'Dólar Caribeño Oriental',country:'🌴 Caribe Oriental',rate:2.70},
+  {code:'BSD',name:'Dólar Bahameño',country:'🇧🇸 Bahamas',rate:1},
+  {code:'KRW',name:'Won Surcoreano',country:'🇰🇷 Corea del Sur',rate:1330},
+  {code:'SGD',name:'Dólar de Singapur',country:'🇸🇬 Singapur',rate:1.342},
+  {code:'HKD',name:'Dólar de Hong Kong',country:'🇭🇰 Hong Kong',rate:7.82},
+  {code:'TWD',name:'Nuevo Dólar Taiwanés',country:'🇹🇼 Taiwán',rate:31.6},
+  {code:'MYR',name:'Ringgit Malayo',country:'🇲🇾 Malasia',rate:4.71},
+  {code:'THB',name:'Baht Tailandés',country:'🇹🇭 Tailandia',rate:35.1},
+  {code:'IDR',name:'Rupia Indonesia',country:'🇮🇩 Indonesia',rate:15600},
+  {code:'PHP',name:'Peso Filipino',country:'🇵🇭 Filipinas',rate:56.2},
+  {code:'VND',name:'Dong Vietnamita',country:'🇻🇳 Vietnam',rate:24400},
+  {code:'BDT',name:'Taka Bangladesí',country:'🇧🇩 Bangladesh',rate:110},
+  {code:'PKR',name:'Rupia Pakistaní',country:'🇵🇰 Pakistán',rate:278},
+  {code:'LKR',name:'Rupia de Sri Lanka',country:'🇱🇰 Sri Lanka',rate:315},
+  {code:'NPR',name:'Rupia Nepalesa',country:'🇳🇵 Nepal',rate:133},
+  {code:'MMK',name:'Kyat Birmano',country:'🇲🇲 Myanmar',rate:2100},
+  {code:'KHR',name:'Riel Camboyano',country:'🇰🇭 Camboya',rate:4080},
+  {code:'LAK',name:'Kip Laosiano',country:'🇱🇦 Laos',rate:21000},
+  {code:'MNT',name:'Tögrög Mongol',country:'🇲🇳 Mongolia',rate:3400},
+  {code:'KZT',name:'Tenge Kazajo',country:'🇰🇿 Kazajistán',rate:451},
+  {code:'UZS',name:'Som Uzbeko',country:'🇺🇿 Uzbekistán',rate:12300},
+  {code:'AZN',name:'Manat Azerbaiyano',country:'🇦🇿 Azerbaiyán',rate:1.70},
+  {code:'GEL',name:'Lari Georgiano',country:'🇬🇪 Georgia',rate:2.65},
+  {code:'AMD',name:'Dram Armenio',country:'🇦🇲 Armenia',rate:400},
+  {code:'ILS',name:'Séquel Israelí',country:'🇮🇱 Israel',rate:3.74},
+  {code:'SAR',name:'Riyal Saudí',country:'🇸🇦 Arabia Saudita',rate:3.75},
+  {code:'AED',name:'Dírham Emiratí',country:'🇦🇪 Emiratos Árabes Unidos',rate:3.672},
+  {code:'QAR',name:'Riyal Catarí',country:'🇶🇦 Catar',rate:3.64},
+  {code:'KWD',name:'Dinar Kuwaití',country:'🇰🇼 Kuwait',rate:0.307},
+  {code:'BHD',name:'Dinar Bareiní',country:'🇧🇭 Baréin',rate:0.376},
+  {code:'OMR',name:'Rial Omaní',country:'🇴🇲 Omán',rate:0.385},
+  {code:'JOD',name:'Dinar Jordano',country:'🇯🇴 Jordania',rate:0.709},
+  {code:'LBP',name:'Libra Libanesa',country:'🇱🇧 Líbano',rate:15000},
+  {code:'IQD',name:'Dinar Iraquí',country:'🇮🇶 Irak',rate:1310},
+  {code:'IRR',name:'Rial Iraní',country:'🇮🇷 Irán',rate:42000},
+  {code:'TRY',name:'Lira Turca',country:'🇹🇷 Turquía',rate:30.8},
+  {code:'EGP',name:'Libra Egipcia',country:'🇪🇬 Egipto',rate:30.9},
+  {code:'ZAR',name:'Rand Sudafricano',country:'🇿🇦 Sudáfrica',rate:18.6},
+  {code:'NGN',name:'Naira Nigeriana',country:'🇳🇬 Nigeria',rate:1550},
+  {code:'KES',name:'Chelín Keniano',country:'🇰🇪 Kenia',rate:131},
+  {code:'GHS',name:'Cedi Ghanés',country:'🇬🇭 Ghana',rate:12.1},
+  {code:'ETB',name:'Birr Etíope',country:'🇪🇹 Etiopía',rate:56.5},
+  {code:'TZS',name:'Chelín Tanzano',country:'🇹🇿 Tanzania',rate:2530},
+  {code:'UGX',name:'Chelín Ugandés',country:'🇺🇬 Uganda',rate:3740},
+  {code:'ZMW',name:'Kwacha Zambiano',country:'🇿🇲 Zambia',rate:25.6},
+  {code:'XOF',name:'Franco CFA Occidental',country:'🌍 África Occidental',rate:603},
+  {code:'XAF',name:'Franco CFA Central',country:'🌍 África Central',rate:603},
+  {code:'MAD',name:'Dírham Marroquí',country:'🇲🇦 Marruecos',rate:10.0},
+  {code:'DZD',name:'Dinar Argelino',country:'🇩🇿 Argelia',rate:134},
+  {code:'TND',name:'Dinar Tunecino',country:'🇹🇳 Túnez',rate:3.12},
+  {code:'LYD',name:'Dinar Libio',country:'🇱🇾 Libia',rate:4.82},
+  {code:'AOA',name:'Kwanza Angoleño',country:'🇦🇴 Angola',rate:830},
+  {code:'MZN',name:'Metical Mozambiqueño',country:'🇲🇿 Mozambique',rate:63.6},
+  {code:'BWP',name:'Pula Botsuanesa',country:'🇧🇼 Botsuana',rate:13.5},
+  {code:'NAD',name:'Dólar Namibio',country:'🇳🇦 Namibia',rate:18.6},
+  {code:'MUR',name:'Rupia Mauriciana',country:'🇲🇺 Mauricio',rate:44.8},
+  {code:'SCR',name:'Rupia de Seychelles',country:'🇸🇨 Seychelles',rate:13.3},
+  {code:'CVE',name:'Escudo Caboverdiano',country:'🇨🇻 Cabo Verde',rate:101},
+  {code:'GMD',name:'Dalasi Gambiano',country:'🇬🇲 Gambia',rate:67.5},
+  {code:'NOK',name:'Corona Noruega',country:'🇳🇴 Noruega',rate:10.6},
+  {code:'SEK',name:'Corona Sueca',country:'🇸🇪 Suecia',rate:10.5},
+  {code:'DKK',name:'Corona Danesa',country:'🇩🇰 Dinamarca',rate:6.88},
+  {code:'ISK',name:'Corona Islandesa',country:'🇮🇸 Islandia',rate:138},
+  {code:'PLN',name:'Esloti Polaco',country:'🇵🇱 Polonia',rate:3.97},
+  {code:'CZK',name:'Corona Checa',country:'🇨🇿 Rep. Checa',rate:22.8},
+  {code:'HUF',name:'Forinto Húngaro',country:'🇭🇺 Hungría',rate:357},
+  {code:'RON',name:'Leu Rumano',country:'🇷🇴 Rumanía',rate:4.58},
+  {code:'BGN',name:'Lev Búlgaro',country:'🇧🇬 Bulgaria',rate:1.80},
+  {code:'RSD',name:'Dinar Serbio',country:'🇷🇸 Serbia',rate:108},
+  {code:'UAH',name:'Grivna Ucraniana',country:'🇺🇦 Ucrania',rate:37.8},
+  {code:'RUB',name:'Rublo Ruso',country:'🇷🇺 Rusia',rate:89},
+  {code:'BYN',name:'Rublo Bielorruso',country:'🇧🇾 Bielorrusia',rate:3.27},
+  {code:'MDL',name:'Leu Moldavo',country:'🇲🇩 Moldavia',rate:17.7},
+  {code:'ALL',name:'Lek Albanés',country:'🇦🇱 Albania',rate:96.5},
+  {code:'NZD',name:'Dólar Neozelandés',country:'🇳🇿 Nueva Zelanda',rate:1.62},
+  {code:'FJD',name:'Dólar Fiyiano',country:'🇫🇯 Fiyi',rate:2.24},
+  {code:'PGK',name:'Kina de Papúa',country:'🇵🇬 Papúa Nueva Guinea',rate:3.73},
+  {code:'SBD',name:'Dólar Salomón',country:'🇸🇧 Islas Salomón',rate:8.41},
+  {code:'WST',name:'Tālā Samoano',country:'🇼🇸 Samoa',rate:2.72},
+  {code:'TOP',name:'Paʻanga Tongano',country:'🇹🇴 Tonga',rate:2.35},
+  {code:'BTC',name:'Bitcoin',country:'🌐 Criptomoneda global',rate:0.0000238},
+  {code:'ETH',name:'Ethereum',country:'🌐 Criptomoneda global',rate:0.000385},
+];
+
+function initConverter() {
+  const f = document.getElementById('fromCur'), t = document.getElementById('toCur');
+  f.innerHTML = t.innerHTML = '';
+  CURRENCIES.forEach(c => {
+    const tx = `${c.code} – ${c.name} | ${c.country}`;
+    f.appendChild(new Option(tx, c.code));
+    t.appendChild(new Option(tx, c.code));
+  });
+  f.value = 'USD'; t.value = 'EUR';
+  convDisplay = '1'; showDisplay('1'); convertCurrency();
+}
+function convertCurrency() {
+  const fc = CURRENCIES.find(c => c.code === document.getElementById('fromCur').value);
+  const tc = CURRENCIES.find(c => c.code === document.getElementById('toCur').value);
+  if (!fc || !tc) return;
+  const amt = parseFloat(convDisplay) || 0;
+  const result = (amt / fc.rate) * tc.rate;
+  const fmtd = result < 0.001 ? result.toExponential(4) : result.toLocaleString('es-ES', {maximumFractionDigits:4});
+  document.getElementById('convResult').textContent = `${fmtd} ${tc.code}`;
+  const r = tc.rate / fc.rate;
+  rateEl.textContent = `1 ${fc.code} = ${r < 0.0001 ? r.toExponential(4) : r.toFixed(5)} ${tc.code}  (ref. 2024)`;
+}
+function convClear() { sndDel(); convDisplay='0'; showDisplay('0'); document.getElementById('convResult').textContent='Ingresa un valor'; rateEl.textContent=''; }
+function convDigit(d) { sndNum(); if(convDisplay==='0') convDisplay=d; else if(convDisplay.length<14) convDisplay+=d; showDisplay(convDisplay); convertCurrency(); }
+function convDot()    { sndNum(); if(!convDisplay.includes('.')) convDisplay+='.'; showDisplay(convDisplay); }
+function convBack()   { sndDel(); convDisplay=convDisplay.slice(0,-1)||'0'; showDisplay(convDisplay); convertCurrency(); }
+
+// ── HISTORY ──
+function addHistory(expr, result) { history.unshift({expr, result, time: new Date().toLocaleTimeString('es-ES')}); if(history.length>60) history.pop(); }
+function openHistory() {
+  if (!isOn) return; sndOp();
+  const list = document.getElementById('historyList');
+  list.innerHTML = history.length === 0
+    ? '<div class="history-empty">Sin operaciones aún ✨</div>'
+    : history.map(h => `<div class="history-item"><div class="hist-expr">${h.expr} <span style="float:right;opacity:.42">${h.time}</span></div><div class="hist-result">${h.result}</div></div>`).join('');
+  document.getElementById('historyPanel').classList.add('active');
+  document.getElementById('overlay').classList.add('active');
+}
+function closeHistory() { document.getElementById('historyPanel').classList.remove('active'); document.getElementById('overlay').classList.remove('active'); }
+function clearHistory() { history=[]; document.getElementById('historyList').innerHTML='<div class="history-empty">Sin operaciones aún ✨</div>'; }
+
+// ── KEYBOARD ──
+document.addEventListener('keydown', e => {
+  if (!isOn) return;
+  if (mode === 2) {
+    if (/^[0-9]$/.test(e.key)) convDigit(e.key);
+    if (e.key === '.') convDot();
+    if (e.key === 'Backspace') convBack();
+    return;
+  }
+  if (/^[0-9]$/.test(e.key)) pressDigit(e.key);
+  if (e.key === '.') pressDot();
+  if (e.key === '+') pressOp('+');
+  if (e.key === '-') pressOp('-');
+  if (e.key === '*') pressOp('*');
+  if (e.key === '/') { e.preventDefault(); pressOp('/'); }
+  if (e.key === 'Enter' || e.key === '=') doEquals();
+  if (e.key === 'Backspace') backspace();
+  if (e.key === 'Escape') clearAll();
+  if (e.key === '%') doPercent();
+});
+
+document.addEventListener('pointerdown', ensureAudio, {once: true});
+</script>
+</body>
+</html>
